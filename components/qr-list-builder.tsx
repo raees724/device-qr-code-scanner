@@ -5,6 +5,7 @@ import { Plus, QrCode } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ScannerPanel } from '@/components/scanner-panel'
 import { ResultList, type ScanItem } from '@/components/result-list'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 function beep() {
   try {
@@ -139,7 +140,7 @@ export function QrListBuilder() {
         <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <QrCode className="size-5" aria-hidden="true" />
         </div>
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold leading-tight tracking-tight">
             QR List Builder
           </h1>
@@ -147,6 +148,7 @@ export function QrListBuilder() {
             Scan codes and copy them as one clean list.
           </p>
         </div>
+        <ThemeToggle />
       </header>
 
       <ScannerPanel
