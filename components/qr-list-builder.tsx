@@ -165,29 +165,34 @@ export function QrListBuilder() {
         }}
       />
 
-      <label className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-        <span className="text-sm">
-          <span className="font-medium">Skip duplicates</span>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+        <div className="text-sm">
+          <span className="font-medium" id="skip-duplicates-label">
+            Skip duplicates
+          </span>
           <span className="block text-xs text-muted-foreground">
             Ignore a code that is already in the list.
           </span>
-        </span>
+        </div>
         <button
           type="button"
           role="switch"
           aria-checked={skipDuplicates}
+          aria-labelledby="skip-duplicates-label"
           onClick={() => setSkipDuplicates((value) => !value)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-            skipDuplicates ? 'bg-primary' : 'bg-input'
+          className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
+            skipDuplicates
+              ? 'border-primary bg-primary'
+              : 'border-border bg-muted'
           }`}
         >
           <span
-            className={`absolute top-0.5 size-5 rounded-full bg-background shadow transition-transform ${
-              skipDuplicates ? 'translate-x-5' : 'translate-x-0.5'
+            className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-200 ease-out ${
+              skipDuplicates ? 'translate-x-[26px]' : 'translate-x-1'
             }`}
           />
         </button>
-      </label>
+      </div>
 
       <ResultList
         items={items}
