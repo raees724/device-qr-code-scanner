@@ -7,7 +7,7 @@ import { ScannerPanel } from '@/components/scanner-panel'
 import { ResultList, type ScanItem } from '@/components/result-list'
 import { ThemeToggle } from '@/components/theme-toggle'
 
-function beep() {
+function playTing() {
   try {
     const Ctx =
       window.AudioContext ||
@@ -15,17 +15,34 @@ function beep() {
         .webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.08, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.15)
-    osc.onended = () => ctx.close()
+    const now = ctx.currentTime
+
+    const master = ctx.createGain()
+    master.gain.value = 1
+    master.connect(ctx.destination)
+
+    // Bright bell-like "ting": a fundamental plus a higher partial that
+    // decays quickly for a crisp, pleasant confirmation chime.
+    const partials: Array<{ freq: number; level: number }> = [
+      { freq: 1568, level: 0.12 }, // G6 fundamental
+      { freq: 3136, level: 0.05 }, // one octave up (shimmer)
+    ]
+
+    for (const { freq, level } of partials) {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = freq
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(level, now + 0.008) // fast attack
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45) // bell decay
+      osc.connect(gain)
+      gain.connect(master)
+      osc.start(now)
+      osc.stop(now + 0.5)
+    }
+
+    window.setTimeout(() => ctx.close(), 600)
   } catch {
     /* audio not available */
   }
@@ -60,7 +77,7 @@ export function QrListBuilder() {
 
       if (fromScan) {
         setLastCaptured(value)
-        beep()
+        playTing()
         if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
           navigator.vibrate?.(60)
         }
