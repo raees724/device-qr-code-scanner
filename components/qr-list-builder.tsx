@@ -1,11 +1,16 @@
 'use client'
 
 import { useCallback, useRef, useState } from 'react'
-import { Plus, QrCode } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { History, Plus, QrCode } from 'lucide-react'
+import { useSWRConfig } from 'swr'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { ScannerPanel } from '@/components/scanner-panel'
 import { ResultList, type ScanItem } from '@/components/result-list'
+import { CustomerSelector } from '@/components/customer-selector'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { saveScanList, type Customer } from '@/lib/scans'
 
 function playTing() {
   try {
@@ -49,43 +54,47 @@ function playTing() {
 }
 
 export function QrListBuilder() {
+  const { mutate } = useSWRConfig()
   const [items, setItems] = useState<ScanItem[]>([])
   const [scanning, setScanning] = useState(false)
-  const [skipDuplicates, setSkipDuplicates] = useState(true)
   const [lastCaptured, setLastCaptured] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [manualValue, setManualValue] = useState('')
 
+  const [customer, setCustomer] = useState<Customer | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
   // Prevent the same code being added many times while it stays in view.
   const recentRef = useRef<{ value: string; time: number } | null>(null)
 
-  const addValue = useCallback(
-    (raw: string, fromScan: boolean) => {
-      const value = raw.trim()
-      if (!value) return
+  const addValue = useCallback((raw: string, fromScan: boolean) => {
+    const value = raw.trim()
+    if (!value) return
 
-      setItems((prev) => {
-        if (skipDuplicates && prev.some((item) => item.value === value)) {
-          return prev
-        }
-        return [
-          ...prev,
-          { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, value },
-        ]
-      })
-
-      if (fromScan) {
-        setLastCaptured(value)
-        playTing()
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          navigator.vibrate?.(60)
-        }
+    setItems((prev) => {
+      // Duplicates are always skipped.
+      if (prev.some((item) => item.value === value)) {
+        return prev
       }
-      setCopied(false)
-    },
-    [skipDuplicates],
-  )
+      return [
+        ...prev,
+        { id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, value },
+      ]
+    })
+
+    if (fromScan) {
+      setLastCaptured(value)
+      playTing()
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate?.(60)
+      }
+    }
+    setCopied(false)
+    setSaved(false)
+  }, [])
 
   const handleDetect = useCallback(
     (value: string) => {
@@ -135,11 +144,14 @@ export function QrListBuilder() {
     setItems([])
     setLastCaptured(null)
     setCopied(false)
+    setSaved(false)
+    setSaveError(null)
     recentRef.current = null
   }, [])
 
   const handleRemove = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id))
+    setSaved(false)
   }, [])
 
   const handleManualAdd = useCallback(
@@ -150,6 +162,38 @@ export function QrListBuilder() {
     },
     [addValue, manualValue],
   )
+
+  const handleSave = useCallback(async () => {
+    if (!customer || items.length === 0) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      await saveScanList(
+        customer.id,
+        items.map((item) => item.value),
+      )
+      // Refresh any history views that are listening.
+      await mutate(
+        (key) => Array.isArray(key) && key[0] === 'scan-lists',
+        undefined,
+        { revalidate: true },
+      )
+      setSaved(true)
+      // Start a fresh list for the next batch.
+      setItems([])
+      setLastCaptured(null)
+      recentRef.current = null
+      window.setTimeout(() => setSaved(false), 2500)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save list')
+    } finally {
+      setSaving(false)
+    }
+  }, [customer, items, mutate])
+
+  const saveHint = !customer
+    ? 'Select a customer to save this list.'
+    : saveError
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-10 pt-6 sm:pt-10">
@@ -162,11 +206,26 @@ export function QrListBuilder() {
             QR List Builder
           </h1>
           <p className="text-sm text-muted-foreground">
-            Scan codes and copy them as one clean list.
+            Scan codes and save them per customer.
           </p>
         </div>
+        <Link
+          href="/history"
+          aria-label="View saved history"
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon' }),
+            'size-9 rounded-full border border-border bg-card',
+          )}
+        >
+          <History className="size-4" aria-hidden="true" />
+        </Link>
         <ThemeToggle />
       </header>
+
+      <CustomerSelector
+        selectedId={customer?.id ?? null}
+        onSelect={setCustomer}
+      />
 
       <ScannerPanel
         scanning={scanning}
@@ -184,35 +243,6 @@ export function QrListBuilder() {
         }}
       />
 
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-        <div className="text-sm">
-          <span className="font-medium" id="skip-duplicates-label">
-            Skip duplicates
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            Ignore a code that is already in the list.
-          </span>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={skipDuplicates}
-          aria-labelledby="skip-duplicates-label"
-          onClick={() => setSkipDuplicates((value) => !value)}
-          className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card ${
-            skipDuplicates
-              ? 'border-primary bg-primary'
-              : 'border-border bg-muted'
-          }`}
-        >
-          <span
-            className={`pointer-events-none inline-block size-5 transform rounded-full bg-white shadow-sm ring-1 ring-black/5 transition-transform duration-200 ease-out ${
-              skipDuplicates ? 'translate-x-[26px]' : 'translate-x-1'
-            }`}
-          />
-        </button>
-      </div>
-
       <ResultList
         items={items}
         copied={copied}
@@ -220,6 +250,11 @@ export function QrListBuilder() {
         onExport={handleExport}
         onClear={handleClear}
         onRemove={handleRemove}
+        onSave={handleSave}
+        saving={saving}
+        saved={saved}
+        saveDisabled={items.length === 0 || !customer}
+        saveHint={saveHint}
       />
 
       <form onSubmit={handleManualAdd} className="flex gap-2">

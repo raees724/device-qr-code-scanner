@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Copy, Download, ListChecks, Trash2, X } from 'lucide-react'
+import { Check, Copy, Download, ListChecks, Save, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export type ScanItem = {
@@ -15,6 +15,11 @@ type ResultListProps = {
   onExport: () => void
   onClear: () => void
   onRemove: (id: string) => void
+  onSave: () => void
+  saving: boolean
+  saved: boolean
+  saveDisabled: boolean
+  saveHint?: string | null
 }
 
 export function ResultList({
@@ -24,6 +29,11 @@ export function ResultList({
   onExport,
   onClear,
   onRemove,
+  onSave,
+  saving,
+  saved,
+  saveDisabled,
+  saveHint,
 }: ResultListProps) {
   const hasItems = items.length > 0
 
@@ -81,6 +91,29 @@ export function ResultList({
       <footer className="flex flex-col gap-2 border-t border-border p-4">
         <Button
           type="button"
+          onClick={onSave}
+          disabled={saveDisabled || saving}
+          size="lg"
+          className="w-full gap-2"
+        >
+          {saved ? (
+            <>
+              <Check className="size-4" aria-hidden="true" />
+              Saved to history
+            </>
+          ) : (
+            <>
+              <Save className="size-4" aria-hidden="true" />
+              {saving ? 'Saving…' : 'Save list'}
+            </>
+          )}
+        </Button>
+        {saveHint ? (
+          <p className="text-center text-xs text-muted-foreground">{saveHint}</p>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
           onClick={onCopy}
           disabled={!hasItems}
           size="lg"
