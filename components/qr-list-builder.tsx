@@ -198,32 +198,32 @@ export function QrListBuilder({ userEmail }: { userEmail?: string | null }) {
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 pb-10 pt-6 sm:pt-10">
-      <header className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <QrCode className="size-5" aria-hidden="true" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold leading-tight tracking-tight">
+      <header className="flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+            <QrCode className="size-5" aria-hidden="true" />
+          </div>
+          <h1 className="min-w-0 flex-1 truncate text-xl font-semibold leading-tight tracking-tight">
             QR List Builder
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Scan codes and save them per customer.
-          </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              href="/history"
+              aria-label="View saved history"
+              className={cn(
+                buttonVariants({ variant: 'ghost', size: 'icon' }),
+                'size-9 rounded-full border border-border bg-card',
+              )}
+            >
+              <History className="size-4" aria-hidden="true" />
+            </Link>
+            <ThemeToggle />
+            <UserMenu email={userEmail} />
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/history"
-            aria-label="View saved history"
-            className={cn(
-              buttonVariants({ variant: 'ghost', size: 'icon' }),
-              'size-9 rounded-full border border-border bg-card',
-            )}
-          >
-            <History className="size-4" aria-hidden="true" />
-          </Link>
-          <ThemeToggle />
-          <UserMenu email={userEmail} />
-        </div>
+        <p className="truncate text-sm text-muted-foreground">
+          Scan codes and save them per customer.
+        </p>
       </header>
 
       <CustomerSelector
