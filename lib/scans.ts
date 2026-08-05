@@ -2,12 +2,14 @@ import { supabase } from '@/lib/supabase'
 
 export type Customer = {
   id: string
+  user_id: string
   name: string
   created_at: string
 }
 
 export type ScanList = {
   id: string
+  user_id: string
   customer_id: string
   items: string[]
   item_count: number
@@ -16,24 +18,27 @@ export type ScanList = {
   customer_name?: string
 }
 
-/* ----------------------------- Customers ----------------------------- */
-
-export async function fetchCustomers(): Promise<Customer[]> {
-  const { data, error } = await supabase
-    .from('customers')
-    .select('*')
-    .order('name', { ascending: true })
-
-  if (error) throw new Error(error.message)
-  return data ?? []
-}
-
 async function requireUserId(): Promise<string> {
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) throw new Error('You must be signed in.')
   return user.id
+}
+
+/* ----------------------------- Customers ----------------------------- */
+
+export async function fetchCustomers(): Promise<Customer[]> {
+  const userId = await requireUserId()
+
+  const { data, error } = await supabase
+    .from('customers')
+    .select('*')
+    .eq('user_id', userId)
+    .order('name', { ascending: true })
+
+  if (error) throw new Error(error.message)
+  return data ?? []
 }
 
 export async function addCustomer(name: string): Promise<Customer> {
@@ -74,10 +79,13 @@ export async function saveScanList(
   if (!customerId) throw new Error('Select a customer first')
   if (items.length === 0) throw new Error('Nothing to save')
 
+  const userId = await requireUserId()
+
   const { data, error } = await supabase
     .from('scan_lists')
     .insert({
       customer_id: customerId,
+      user_id: userId,
       items,
       item_count: items.length,
     })
@@ -96,9 +104,12 @@ export type HistoryFilters = {
 export async function fetchScanLists(
   filters: HistoryFilters = {},
 ): Promise<ScanList[]> {
+  const userId = await requireUserId()
+
   let query = supabase
     .from('scan_lists')
     .select('*, customers(name)')
+    .eq('user_id', userId)
     .order('created_at', { ascending: false })
 
   if (filters.customerId) {
@@ -121,6 +132,7 @@ export async function fetchScanLists(
     const customer = row.customers as { name?: string } | null
     return {
       id: row.id as string,
+      user_id: row.user_id as string,
       customer_id: row.customer_id as string,
       items: (row.items as string[]) ?? [],
       item_count: (row.item_count as number) ?? 0,
@@ -131,6 +143,13 @@ export async function fetchScanLists(
 }
 
 export async function deleteScanList(id: string): Promise<void> {
-  const { error } = await supabase.from('scan_lists').delete().eq('id', id)
+  const userId = await requireUserId()
+
+  const { error } = await supabase
+    .from('scan_lists')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId)
+
   if (error) throw new Error(error.message)
 }
