@@ -10,6 +10,7 @@ import { ScannerPanel } from '@/components/scanner-panel'
 import { ResultList, type ScanItem } from '@/components/result-list'
 import { CustomerSelector } from '@/components/customer-selector'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { UserMenu } from '@/components/user-menu'
 import { saveScanList, type Customer } from '@/lib/scans'
 
 function playTing() {
@@ -53,7 +54,7 @@ function playTing() {
   }
 }
 
-export function QrListBuilder() {
+export function QrListBuilder({ userEmail }: { userEmail?: string | null }) {
   const { mutate } = useSWRConfig()
   const [items, setItems] = useState<ScanItem[]>([])
   const [scanning, setScanning] = useState(false)
@@ -209,17 +210,20 @@ export function QrListBuilder() {
             Scan codes and save them per customer.
           </p>
         </div>
-        <Link
-          href="/history"
-          aria-label="View saved history"
-          className={cn(
-            buttonVariants({ variant: 'ghost', size: 'icon' }),
-            'size-9 rounded-full border border-border bg-card',
-          )}
-        >
-          <History className="size-4" aria-hidden="true" />
-        </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/history"
+            aria-label="View saved history"
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'icon' }),
+              'size-9 rounded-full border border-border bg-card',
+            )}
+          >
+            <History className="size-4" aria-hidden="true" />
+          </Link>
+          <ThemeToggle />
+          <UserMenu email={userEmail} />
+        </div>
       </header>
 
       <CustomerSelector

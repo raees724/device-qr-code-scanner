@@ -28,14 +28,27 @@ export async function fetchCustomers(): Promise<Customer[]> {
   return data ?? []
 }
 
+async function requireUserId(): Promise<string> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) throw new Error('You must be signed in.')
+  return user.id
+}
+
 export async function addCustomer(name: string): Promise<Customer> {
   const trimmed = name.trim()
   if (!trimmed) throw new Error('Customer name is required')
 
-  // Reuse an existing customer with the same (case-insensitive) name.
+  const userId = await requireUserId()
+
+  // Reuse an existing customer of THIS user with the same (case-insensitive)
+  // name. RLS already limits rows to the current user, but we also filter
+  // explicitly for clarity.
   const { data: existing } = await supabase
     .from('customers')
     .select('*')
+    .eq('user_id', userId)
     .ilike('name', trimmed)
     .limit(1)
     .maybeSingle()
@@ -44,7 +57,7 @@ export async function addCustomer(name: string): Promise<Customer> {
 
   const { data, error } = await supabase
     .from('customers')
-    .insert({ name: trimmed })
+    .insert({ name: trimmed, user_id: userId })
     .select('*')
     .single()
 
